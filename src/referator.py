@@ -2,8 +2,11 @@ import re
 from typing import List
 
 from pymorphy3 import MorphAnalyzer
-from extractor import extract
-from scorer import compute_rouge
+from src.extractor import extract
+from src.scorer import compute_rouge
+
+ADD_SCORE = 0.7
+ADD_SCORE_MULTY = 0.3
 
 
 STOP_WORDS = set([
@@ -49,9 +52,11 @@ def compute_word_frequencies(sentences_lem: List[List[str]]) -> dict:
 
 def score_sentences(sentences_lem: List[List[str]], word_freq: dict) -> List[float]:
     scores = []
+    add_score = ADD_SCORE
     for sent_lem in sentences_lem:
-        score = sum(word_freq.get(w, 0) for w in sent_lem if w not in STOP_WORDS)
+        score = sum(word_freq.get(w, 0) for w in sent_lem if w not in STOP_WORDS) * (1 + add_score)
         scores.append(score)
+        add_score *= ADD_SCORE_MULTY
     return scores
 
 
@@ -97,9 +102,7 @@ def summarize_text(text: str, max_len: int = 300, morph: MorphAnalyzer = None) -
 
 
 def build_abstracts(texts: List[str], max_len: int = 300) -> List[str]:
-    morph = None
-    if MorphAnalyzer is not None:
-        morph = MorphAnalyzer()
+    morph = MorphAnalyzer()
 
     abstracts = []
     for t in texts:
@@ -109,7 +112,10 @@ def build_abstracts(texts: List[str], max_len: int = 300) -> List[str]:
 
 
 if __name__ == "__main__":
+    # f = open('rouges.txt', 'w')
+    # for i in range(10):
     data = extract(1)
+    # ADD_SCORE -= 0.1
 
     refs = [current_data['summary'] for current_data in data]
     texts = [current_data['text'] for current_data in data]
@@ -117,6 +123,8 @@ if __name__ == "__main__":
     abstracts = build_abstracts(texts, max_len=300)
 
     all_rouge1_f, all_rouge2_f, all_rougeL_f = compute_rouge(refs, abstracts)
+    # for rouge1_f, rouge2_f, rougeL_f in zip(all_rouge1_f, all_rouge2_f, all_rougeL_f):
+    #     f.write(f'{rouge1_f},{rouge2_f},{rougeL_f}\n')
 
     for i, (original, abstract, ref, rouge1_f, rouge2_f, rougeL_f) in enumerate(zip(texts, abstracts, refs, all_rouge1_f, all_rouge2_f, all_rougeL_f), 1):
         print(f"Текст {i} (длина текста: {len(original)}, длина реферата: {len(abstract)}, длина оригинального реферата {len(ref)})\nРеферат: {abstract}\nОригинал: {ref}")
